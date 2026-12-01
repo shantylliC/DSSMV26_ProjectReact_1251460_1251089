@@ -1,45 +1,25 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
+ * App.tsx — ponto de entrada visual da aplicação Dice Mania em React Native.
  *
- * @format
+ * Liga três níveis: SafeAreaProvider adapta o conteúdo às zonas seguras;
+ * PlayerSessionProvider recupera e guarda o perfil local; RootNavigator escolhe
+ * Login ou Home conforme exista um jogador guardado. Não contém regras do jogo
+ * nem acede diretamente à memória.
  */
+import { StatusBar } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { PlayerSessionProvider } from './src/application/PlayerSessionContext';
+import { RootNavigator } from './src/navigation/RootNavigator';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
+/** Monta a árvore da aplicação e define a cor da barra de estado. */
+export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+      <StatusBar barStyle="dark-content" />
+      <PlayerSessionProvider>
+        <RootNavigator />
+      </PlayerSessionProvider>
     </SafeAreaProvider>
   );
 }
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;

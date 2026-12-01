@@ -12,6 +12,9 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		BECC463FEF144076A4781E50 /* montserrat_bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EBDA330C46CE4A47B8630687 /* montserrat_bold.ttf */; };
+		C8627405CA694659B767965A /* montserrat_extrabold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1A017E6C3DB461FBDFE8A37 /* montserrat_extrabold.ttf */; };
+		4648B3B4013346689E16DB24 /* montserrat_regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 214A90D23F274154B462E16D /* montserrat_regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +29,9 @@
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = DiceManiaReact/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = DiceManiaReact/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		EBDA330C46CE4A47B8630687 /* montserrat_bold.ttf */ = {isa = PBXFileReference; name = "montserrat_bold.ttf"; path = "../src/assets/fonts/montserrat_bold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		B1A017E6C3DB461FBDFE8A37 /* montserrat_extrabold.ttf */ = {isa = PBXFileReference; name = "montserrat_extrabold.ttf"; path = "../src/assets/fonts/montserrat_extrabold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		214A90D23F274154B462E16D /* montserrat_regular.ttf */ = {isa = PBXFileReference; name = "montserrat_regular.ttf"; path = "../src/assets/fonts/montserrat_regular.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,6 +83,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				9A1C8BF25456461A9C55778E /* Resources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -99,6 +106,17 @@
 			);
 			path = Pods;
 			sourceTree = "<group>";
+		};
+		9A1C8BF25456461A9C55778E /* Resources */ = {
+			isa = "PBXGroup";
+			children = (
+				EBDA330C46CE4A47B8630687 /* montserrat_bold.ttf */,
+				B1A017E6C3DB461FBDFE8A37 /* montserrat_extrabold.ttf */,
+				214A90D23F274154B462E16D /* montserrat_regular.ttf */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+			path = "";
 		};
 /* End PBXGroup section */
 
@@ -162,6 +180,9 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				BECC463FEF144076A4781E50 /* montserrat_bold.ttf in Resources */,
+				C8627405CA694659B767965A /* montserrat_extrabold.ttf in Resources */,
+				4648B3B4013346689E16DB24 /* montserrat_regular.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
