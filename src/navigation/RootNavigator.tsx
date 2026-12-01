@@ -1,46 +1,62 @@
 /**
- * RootNavigator.tsx — escolhe o primeiro ecrã e impede rotas incompatíveis.
+ * RootNavigator.tsx â€” escolhe as rotas permitidas pela sessÃ£o do jogador.
  *
- * App.tsx monta este navegador dentro de PlayerSessionProvider. O NavigationContainer fornece o contexto e o estado exigidos pelo Stack.Navigator.
- * A sessão fornece
- * o perfil restaurado do AsyncStorage; sem perfil mostra LoginScreen e com
- * perfil mostra HomeScreen. Ao terminar sessão, a rota Home é removida da pilha.
+ * App.tsx monta este navegador dentro de PlayerSessionProvider. Sem jogador,
+ * sÃ³ existe Login; com jogador, existem Home e Game. Ao terminar sessÃ£o a
+ * chave da pilha muda, removendo Home e Game e impedindo regressar Ã  partida.
  *
- * Funções: RootNavigator apresenta carregamento/erro inicial ou cria a pilha;
- * LoginRoute e HomeRoute ligam os ecrãs às ações login/logout da sessão.
+ * FunÃ§Ãµes: LoginRoute liga o login Ã  sessÃ£o; HomeRoute liga Home a jogo e
+ * logout; GameRoute apresenta o lanÃ§amento e devolve Ã  Home.
  */
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePlayerSession } from '../application/PlayerSessionContext';
+import { DiceRollScreen } from '../screens/DiceRollScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { COLORS, FONTS } from '../theme/theme';
 
-type RootStackParamList = {
+export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
-}
+  Game: undefined;
+};
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-/** Liga o formulário de login à ação que cria e guarda o jogador. */
+type HomeRouteProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
+type GameRouteProps = NativeStackScreenProps<RootStackParamList, 'Game'>;
+
+/** Liga o formulÃ¡rio de login Ã  aÃ§Ã£o que cria e guarda o jogador. */
 function LoginRoute() {
   const { login } = usePlayerSession();
   return <LoginScreen onLogin={login} />;
 }
 
-/** Liga o ecrã Home ao pedido para apagar o perfil local. */
-function HomeRoute() {
+/** Liga Home ao perfil, Ã s definiÃ§Ãµes, ao inÃ­cio do jogo e ao logout. */
+function HomeRoute({ navigation }: HomeRouteProps) {
   const { player, logout } = usePlayerSession();
 
   if (player === null) {
     return null;
   }
 
-  return <HomeScreen player={player} onLogout={logout} />;
+  return (
+    <HomeScreen
+      player={player}
+      onLogout={logout}
+      onPlay={() => navigation.navigate('Game')}
+    />
+  );
+}
+
+/** Liga o botÃ£o de regresso do jogo Ã  rota Home. */
+function GameRoute({ navigation }: GameRouteProps) {
+  return <DiceRollScreen onBack={() => navigation.goBack()} />;
 }
 
 /** Aguarda a leitura inicial do perfil antes de escolher Login ou Home. */
@@ -52,7 +68,7 @@ export function RootNavigator() {
     return (
       <SafeAreaView style={styles.centeredScreen}>
         <ActivityIndicator size="large" color={COLORS.darkBlue} />
-        <Text style={styles.statusText}>Loading your profile…</Text>
+        <Text style={styles.statusText}>Loading your profileâ€¦</Text>
       </SafeAreaView>
     );
   }
@@ -83,7 +99,10 @@ export function RootNavigator() {
         {player === null ? (
           <Stack.Screen name="Login" component={LoginRoute} />
         ) : (
-          <Stack.Screen name="Home" component={HomeRoute} />
+          <>
+            <Stack.Screen name="Home" component={HomeRoute} />
+            <Stack.Screen name="Game" component={GameRoute} />
+          </>
         )}
       </Stack.Navigator>
     </NavigationContainer>

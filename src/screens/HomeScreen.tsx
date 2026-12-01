@@ -1,21 +1,12 @@
 /**
- * HomeScreen.tsx — primeiro ecrã depois de existir um perfil local.
+ * HomeScreen.tsx â€” ecrÃ£ principal apresentado depois do login local.
  *
- * RootNavigator mostra-o quando PlayerSessionContext tem um jogador. Aqui o
- * utilizador pode abrir SettingsSheet e sair da sessão. “Let's Play!” fica
- * desativado nesta etapa porque ainda não portámos o fluxo do jogo para React.
- *
- * Funções: HomeScreen desenha a página principal e controla se as definições
- * estão abertas. O logout e a apresentação do painel são delegados a SettingsSheet.
+ * RootNavigator passa o jogador e as aÃ§Ãµes para este ecrÃ£. O botÃ£o Let's Play!
+ * abre DiceRollScreen; o botÃ£o das definiÃ§Ãµes abre SettingsSheet, que continua
+ * responsÃ¡vel pelo perfil e pelo logout.
  */
 import { useState } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DiceManiaLogo } from '../components/DiceManiaLogo';
@@ -26,10 +17,11 @@ import { COLORS, FONTS } from '../theme/theme';
 interface HomeScreenProps {
   readonly player: Player;
   readonly onLogout: () => Promise<void>;
+  readonly onPlay: () => void;
 }
 
-/** Apresenta a Home do jogador e abre o painel de definições. */
-export function HomeScreen({ player, onLogout }: HomeScreenProps) {
+/** Apresenta a Home do jogador e liga os botÃµes Ã s aÃ§Ãµes de navegaÃ§Ã£o. */
+export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
   const [settingsVisible, setSettingsVisible] = useState(false);
 
   return (
@@ -60,15 +52,15 @@ export function HomeScreen({ player, onLogout }: HomeScreenProps) {
         <Text style={styles.welcome}>Welcome, {player.nickname}!</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: true }}
-          accessibilityHint="The game screen will be added in the next development step."
-          disabled
-          style={[styles.playButton, styles.playButtonDisabled]}>
+          accessibilityLabel="Let's Play"
+          accessibilityHint="Opens the dice screen. Shake your phone to start."
+          onPress={onPlay}
+          style={({ pressed }) => [
+            styles.playButton,
+            pressed ? styles.playButtonPressed : null,
+          ]}>
           <Text style={styles.playButtonText}>Let's Play!</Text>
         </Pressable>
-        <Text style={styles.comingSoon}>
-          The game screen will be added next.
-        </Text>
       </View>
 
       <SettingsSheet
@@ -140,19 +132,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.darkBlue,
     paddingHorizontal: 20,
   },
-  playButtonDisabled: {
-    opacity: 0.72,
+  playButtonPressed: {
+    backgroundColor: COLORS.buttonPressed,
+    transform: [{ scale: 0.99 }],
   },
   playButtonText: {
     color: COLORS.white,
     fontFamily: FONTS.extraBold,
     fontSize: 30,
-  },
-  comingSoon: {
-    marginTop: 10,
-    color: COLORS.textMuted,
-    fontFamily: FONTS.regular,
-    fontSize: 13,
-    textAlign: 'center',
   },
 });
