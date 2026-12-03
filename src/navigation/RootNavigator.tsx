@@ -29,15 +29,14 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 type HomeRouteProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
-type GameRouteProps = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
-/** Liga o formulÃ¡rio de login Ã  aÃ§Ã£o que cria e guarda o jogador. */
+/** Liga o formulário de login à ação que cria e guarda o jogador. */
 function LoginRoute() {
   const { login } = usePlayerSession();
   return <LoginScreen onLogin={login} />;
 }
 
-/** Liga Home ao perfil, Ã s definiÃ§Ãµes, ao inÃ­cio do jogo e ao logout. */
+/** Liga Home ao perfil, às definições, ao início do jogo e ao logout. */
 function HomeRoute({ navigation }: HomeRouteProps) {
   const { player, logout } = usePlayerSession();
 
@@ -54,9 +53,9 @@ function HomeRoute({ navigation }: HomeRouteProps) {
   );
 }
 
-/** Liga o botÃ£o de regresso do jogo Ã  rota Home. */
-function GameRoute({ navigation }: GameRouteProps) {
-  return <DiceRollScreen onBack={() => navigation.goBack()} />;
+/** A pilha nativa trata do regresso pelo sistema no Android e pelo gesto no iOS. */
+function GameRoute() {
+  return <DiceRollScreen />;
 }
 
 /** Aguarda a leitura inicial do perfil antes de escolher Login ou Home. */
@@ -68,7 +67,7 @@ export function RootNavigator() {
     return (
       <SafeAreaView style={styles.centeredScreen}>
         <ActivityIndicator size="large" color={COLORS.darkBlue} />
-        <Text style={styles.statusText}>Loading your profileâ€¦</Text>
+        <Text style={styles.statusText}>Loading your Dice Mania Profile!</Text>
       </SafeAreaView>
     );
   }
@@ -101,7 +100,11 @@ export function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="Home" component={HomeRoute} />
-            <Stack.Screen name="Game" component={GameRoute} />
+            <Stack.Screen
+              name="Game"
+              component={GameRoute}
+              options={{ gestureEnabled: true, animation: 'slide_from_right' }}
+            />
           </>
         )}
       </Stack.Navigator>
@@ -120,8 +123,11 @@ const styles = StyleSheet.create({
   statusText: {
     marginTop: 14,
     color: COLORS.darkBlue,
-    fontFamily: FONTS.regular,
-    fontSize: 16,
+    fontFamily: FONTS.extraBold,
+    fontSize: 24,
+    lineHeight: 30,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
   errorText: {
     marginBottom: 18,

@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DiceManiaLogo } from '../components/DiceManiaLogo';
 import { SettingsSheet } from '../components/SettingsSheet';
+import { RulesSheet } from '../components/RulesSheet';
 import type { Player } from '../domain/Player';
 import { COLORS, FONTS } from '../theme/theme';
 
@@ -23,11 +24,23 @@ interface HomeScreenProps {
 /** Apresenta a Home do jogador e liga os botÃµes Ã s aÃ§Ãµes de navegaÃ§Ã£o. */
 export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [rulesVisible, setRulesVisible] = useState(false);
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <View style={styles.topBarSpacer} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="How to play"
+          accessibilityHint="Opens the game rules and instructions."
+          hitSlop={8}
+          onPress={() => setRulesVisible(true)}
+          style={({ pressed }) => [
+            styles.helpButton,
+            pressed ? styles.helpButtonPressed : null,
+          ]}>
+          <Text style={styles.helpButtonText}>!</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open settings"
@@ -63,6 +76,10 @@ export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
         </Pressable>
       </View>
 
+      <RulesSheet
+        visible={rulesVisible}
+        onClose={() => setRulesVisible(false)}
+      />
       <SettingsSheet
         visible={settingsVisible}
         nickname={player.nickname}
@@ -85,9 +102,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
   },
-  topBarSpacer: {
+  helpButton: {
     width: 48,
     height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.darkBlue,
+    borderRadius: 24,
+  },
+  helpButtonPressed: {
+    backgroundColor: COLORS.iconPressed,
+  },
+  helpButtonText: {
+    color: COLORS.darkBlue,
+    fontFamily: FONTS.extraBold,
+    fontSize: 29,
+    lineHeight: 32,
+    textAlign: 'center',
   },
   settingsButton: {
     width: 48,
