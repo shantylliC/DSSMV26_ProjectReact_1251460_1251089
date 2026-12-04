@@ -21,6 +21,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QuestionPanel } from '../components/QuestionPanel';
 import { DiceRollAudio } from '../data/audio/DiceRollAudio';
+import { GameFeedbackEffects } from '../data/audio/GameFeedbackEffects';
+import { useAudioSettings } from '../application/AudioSettingsContext';
 import { questionRepository } from '../data/network/OpenTdbQuestionRepository';
 import { ShakeDetector } from '../data/sensors/ShakeDetector';
 import {
@@ -117,6 +119,7 @@ function isAbortError(error: unknown): boolean {
 export function DiceRollScreen() {
   const { width, height } = useWindowDimensions();
   const navigation = useNavigation();
+  const { settings: audioSettings } = useAudioSettings();
   const [gameSession] = useState(() => new GameSession());
   const [, setSessionRevision] = useState(0);
   const [phase, setPhaseState] = useState<ScreenPhase>('waiting');
@@ -139,6 +142,7 @@ export function DiceRollScreen() {
   const requestControllerRef = useRef<AbortController | null>(null);
   const detectorRef = useRef<ShakeDetector | null>(null);
   const audioRef = useRef<DiceRollAudio | null>(null);
+  const feedbackEffectsRef = useRef<GameFeedbackEffects | null>(null);
   const screenFocusedRef = useRef(false);
   const screenActiveRef = useRef(false);
   const appStateRef = useRef(AppState.currentState);
@@ -147,6 +151,7 @@ export function DiceRollScreen() {
   const questionRemainingMsRef = useRef(QUESTION_DURATION_MS);
   const answerFeedbackRemainingMsRef = useRef(ANSWER_FEEDBACK_DURATION_MS);
   const answerLockedRef = useRef(false);
+  const lastCountdownFeedbackSecondRef = useRef<number | null>(null);
   const questionAnimationRef = useRef<LottieView>(null);
   const answerAnimationRef = useRef<LottieView>(null);
   const startListeningRef = useRef<() => void>(() => undefined);
@@ -183,6 +188,7 @@ export function DiceRollScreen() {
     setSelectedAnswer(null);
     setCorrectAnswer(null);
     questionRemainingMsRef.current = QUESTION_DURATION_MS;
+    lastCountdownFeedbackSecondRef.current = null;
     setSecondsRemaining(QUESTION_DURATION_MS / 1000);
     setPhase('question');
   }, [gameSession, refreshSession, setPhase]);
@@ -221,6 +227,9 @@ export function DiceRollScreen() {
       return;
     }
 
+    // O zero tem um alarme e vibração mais longos, como na versão Android.
+    feedbackEffectsRef.current?.playTimeoutFeedback();
+    lastCountdownFeedbackSecondRef.current = null;
     answerLockedRef.current = true;
     questionRemainingMsRef.current = 0;
     answerFeedbackRemainingMsRef.current = ANSWER_FEEDBACK_DURATION_MS;
@@ -248,7 +257,12 @@ export function DiceRollScreen() {
         questionRemainingMsRef.current / 1000,
       );
 
-      gameSession.processAnswer(answer, remainingSeconds);
+      const answerWasCorrect = gameSession.processAnswer(
+        answer,
+        remainingSeconds,
+      );
+      feedbackEffectsRef.current?.playAnswerFeedback(answerWasCorrect);
+      lastCountdownFeedbackSecondRef.current = null;
       refreshSession();
       setSelectedAnswer(answer);
       setCorrectAnswer(question.correctAnswer);
@@ -413,7 +427,11 @@ export function DiceRollScreen() {
     setSensorAvailable(true);
     setPhase('rolling');
     detectorRef.current?.stop();
-    audioRef.current?.playLoop();
+    if (audioSettings.soundEffectsEnabled) {
+      audioRef.current?.playLoop();
+    } else {
+      audioRef.current?.stop();
+    }
 
     const controller = new AbortController();
     requestControllerRef.current = controller;
@@ -453,6 +471,7 @@ export function DiceRollScreen() {
         handleQuestionLoadFailure(attemptId);
       });
   }, [
+    audioSettings.soundEffectsEnabled,
     gameSession,
     handleQuestionLoadFailure,
     refreshSession,
@@ -529,6 +548,28 @@ export function DiceRollScreen() {
     };
   }, []);
 
+  // Pré-carrega aplausos, vaia e tons; liberta-os ao desmontar a partida.
+  useEffect(() => {
+    const effects = new GameFeedbackEffects();
+    feedbackEffectsRef.current = effects;
+
+    return () => {
+      effects.dispose();
+      feedbackEffectsRef.current = null;
+    };
+  }, []);
+
+  // Reflete alterações feitas nas definições sem reconstruir o ecrã.
+  useEffect(() => {
+    feedbackEffectsRef.current?.setSettings(
+      audioSettings.soundEffectsEnabled,
+      audioSettings.vibrationEnabled,
+    );
+  }, [
+    audioSettings.soundEffectsEnabled,
+    audioSettings.vibrationEnabled,
+  ]);
+
   // Mostra a mensagem motivacional se o jogador ainda não lançou os dados.
   useEffect(() => {
     if (
@@ -586,6 +627,17 @@ export function DiceRollScreen() {
       const remainingSeconds = Math.ceil(remainingMs / 1000);
 
       questionRemainingMsRef.current = remainingMs;
+
+      // O som e a vibração saem da mesma atualização do contador da pergunta.
+      // Há um único toque em cada segundo 3, 2 e 1; o zero usa o alarme longo.
+      if (
+        remainingSeconds >= 1 &&
+        remainingSeconds <= 3 &&
+        lastCountdownFeedbackSecondRef.current !== remainingSeconds
+      ) {
+        lastCountdownFeedbackSecondRef.current = remainingSeconds;
+        feedbackEffectsRef.current?.playCountdownTick();
+      }
       if (remainingSeconds !== lastDisplayedSecond) {
         lastDisplayedSecond = remainingSeconds;
         setSecondsRemaining(remainingSeconds);

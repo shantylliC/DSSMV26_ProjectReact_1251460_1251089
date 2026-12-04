@@ -9,6 +9,7 @@
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AudioSettingsProvider } from './src/application/AudioSettingsContext';
 import { PlayerSessionProvider } from './src/application/PlayerSessionContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
@@ -18,7 +19,9 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       <PlayerSessionProvider>
-        <RootNavigator />
+        <AudioSettingsProvider>
+          <RootNavigator />
+        </AudioSettingsProvider>
       </PlayerSessionProvider>
     </SafeAreaProvider>
   );

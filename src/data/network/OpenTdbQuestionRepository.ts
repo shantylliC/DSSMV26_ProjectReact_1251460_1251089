@@ -1,9 +1,8 @@
 /**
- * OpenTdbQuestionRepository.ts â€” adapta a OpenTDB ao modelo interno.
+ * OpenTdbQuestionRepository.ts — adapta a OpenTDB ao modelo interno.
  *
- * DiceRollScreen pede trÃªs perguntas atravÃ©s do contrato QuestionRepository.
- * Esta classe monta o URL, valida a resposta JSON, descodifica entidades HTML
- * e baralha as opÃ§Ãµes antes de entregar objetos Question Ã  interface.
+ * DiceRollScreen pede três perguntas através do contrato QuestionRepository.
+ * Este repositório valida e converte JSON e impõe um limite ao tempo de rede.
  */
 import { decode } from 'he';
 
@@ -11,6 +10,7 @@ import type { Category, Question, QuestionType } from '../../domain/Question';
 import type { QuestionRepository } from '../../domain/QuestionRepository';
 
 const OPEN_TDB_URL = 'https://opentdb.com/api.php';
+const OPEN_TDB_TIMEOUT_MS = 15000;
 
 const CATEGORY_IDS: Record<Category, number> = {
   ART: 25,
@@ -32,7 +32,7 @@ interface OpenTdbPayload {
   readonly results: OpenTdbQuestionJson[];
 }
 
-/** Baralha uma cÃ³pia das respostas sem alterar os dados recebidos da API. */
+/** Baralha uma cópia das respostas sem alterar os dados recebidos da API. */
 function shuffleAnswers(answers: string[]): string[] {
   const shuffledAnswers = [...answers];
 
@@ -72,7 +72,14 @@ function mapQuestion(
   };
 }
 
-/** Implementa o contrato do domÃ­nio usando a API pÃºblica OpenTDB. */
+/** Cria o mesmo tipo de erro AbortError usado por fetch quando o jogador cancela. */
+function createAbortError(): Error {
+  const error = new Error('The OpenTDB request was cancelled.');
+  error.name = 'AbortError';
+  return error;
+}
+
+/** Implementa o contrato do domínio usando a API pública OpenTDB. */
 export class OpenTdbQuestionRepository implements QuestionRepository {
   /** Faz o pedido HTTPS e devolve exatamente a quantidade pedida de perguntas. */
   async getQuestions(
@@ -94,28 +101,67 @@ export class OpenTdbQuestionRepository implements QuestionRepository {
       '&type=' +
       toOpenTdbType(type);
 
-    const response = await fetch(requestUrl, { signal });
-
-    if (!response.ok) {
-      throw new Error('OpenTDB returned HTTP ' + response.status + '.');
+    if (signal.aborted) {
+      throw createAbortError();
     }
 
-    const payload = (await response.json()) as OpenTdbPayload;
+    const requestController = new AbortController();
+    let didTimeOut = false;
+    let wasCancelledByCaller = false;
+    const cancelWithCaller = () => {
+      wasCancelledByCaller = true;
+      requestController.abort();
+    };
 
-    if (payload.response_code !== 0 || !Array.isArray(payload.results)) {
-      throw new Error('OpenTDB could not provide this question block.');
+    signal.addEventListener('abort', cancelWithCaller, { once: true });
+    const timeoutId = setTimeout(() => {
+      didTimeOut = true;
+      requestController.abort();
+    }, OPEN_TDB_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(requestUrl, {
+        signal: requestController.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error('OpenTDB returned HTTP ' + response.status + '.');
+      }
+
+      const payload = (await response.json()) as OpenTdbPayload;
+
+      if (payload.response_code !== 0 || !Array.isArray(payload.results)) {
+        throw new Error('OpenTDB could not provide this question block.');
+      }
+
+      if (payload.results.length !== amount) {
+        throw new Error('OpenTDB returned an incomplete question block.');
+      }
+
+      return payload.results.map(questionJson =>
+        mapQuestion(category, type, questionJson),
+      );
+    } catch (error) {
+      if (wasCancelledByCaller || signal.aborted) {
+        throw createAbortError();
+      }
+
+      if (didTimeOut) {
+        throw new Error(
+          'OpenTDB request timed out after ' +
+            OPEN_TDB_TIMEOUT_MS / 1000 +
+            ' seconds.',
+        );
+      }
+
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+      signal.removeEventListener('abort', cancelWithCaller);
     }
-
-    if (payload.results.length !== amount) {
-      throw new Error('OpenTDB returned an incomplete question block.');
-    }
-
-    return payload.results.map(questionJson =>
-      mapQuestion(category, type, questionJson),
-    );
   }
 }
 
-/** InstÃ¢ncia partilhada pelo ecrÃ£ para manter a origem das perguntas isolada. */
+/** Instância partilhada pelo ecrã para manter a origem das perguntas isolada. */
 export const questionRepository: QuestionRepository =
   new OpenTdbQuestionRepository();

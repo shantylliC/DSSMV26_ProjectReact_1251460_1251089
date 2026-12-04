@@ -1,25 +1,23 @@
 /**
- * SettingsSheet.tsx — painel inferior com o perfil e o botão de logout.
+ * SettingsSheet.tsx — painel com perfil, opções de áudio e logout.
  *
- * HomeScreen abre e fecha este painel e fornece o nickname e a ação onLogout.
- * O componente pede confirmação antes de apagar o perfil, tal como o Android.
- * Nesta etapa só aparecem ações já ligadas; estatísticas e leaderboard serão
- * acrescentados quando as respetivas funções estiverem implementadas.
- *
- * Funções: SettingsSheet mostra o painel; requestLogout confirma a intenção e
- * executa o logout; fecha o painel quando o utilizador toca fora dele.
+ * HomeScreen fornece o nickname e a ação onLogout; AudioSettingsProvider fornece
+ * opções persistentes de efeitos, música e vibração. O perfil é local, sem senha.
  */
 import { useState } from 'react';
 import {
   Alert,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAudioSettings } from '../application/AudioSettingsContext';
 import { COLORS, FONTS } from '../theme/theme';
 
 interface SettingsSheetProps {
@@ -29,7 +27,37 @@ interface SettingsSheetProps {
   readonly onLogout: () => Promise<void>;
 }
 
-/** Apresenta o nickname local e a ação de logout com confirmação. */
+interface AudioOptionRowProps {
+  readonly label: string;
+  readonly value: boolean;
+  readonly disabled: boolean;
+  readonly onValueChange: (enabled: boolean) => void;
+}
+
+/** Mostra uma opção acessível com o texto à esquerda e um switch à direita. */
+function AudioOptionRow({
+  label,
+  value,
+  disabled,
+  onValueChange,
+}: AudioOptionRowProps) {
+  return (
+    <View style={styles.optionRow}>
+      <Text style={styles.optionLabel}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        accessibilityHint={'Turns ' + label.toLowerCase() + ' on or off.'}
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        trackColor={{ false: '#5B6578', true: '#91B2FF' }}
+        thumbColor={value ? COLORS.white : '#D9DDE5'}
+      />
+    </View>
+  );
+}
+
+/** Apresenta perfil, controlos persistentes de áudio e pedido de logout. */
 export function SettingsSheet({
   visible,
   nickname,
@@ -37,8 +65,15 @@ export function SettingsSheet({
   onLogout,
 }: SettingsSheetProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const {
+    settings,
+    isLoading,
+    setSoundEffectsEnabled,
+    setBackgroundMusicEnabled,
+    setVibrationEnabled,
+  } = useAudioSettings();
 
-  /** Pede confirmação e solicita à sessão que remova o perfil local guardado. */
+  /** Confirma a intenção e pede à sessão para remover o perfil guardado. */
   const requestLogout = () => {
     Alert.alert(
       'Log out?',
@@ -78,23 +113,48 @@ export function SettingsSheet({
         />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <View style={styles.handle} />
-          <Text style={styles.title}>Settings</Text>
-          <Text style={styles.profileLabel}>Player</Text>
-          <Text style={styles.nickname}>{nickname}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isLoggingOut }}
-            disabled={isLoggingOut}
-            onPress={requestLogout}
-            style={({ pressed }) => [
-              styles.logoutButton,
-              pressed ? styles.logoutButtonPressed : null,
-              isLoggingOut ? styles.disabledButton : null,
-            ]}>
-            <Text style={styles.logoutText}>
-              {isLoggingOut ? 'Logging out…' : 'Log out'}
-            </Text>
-          </Pressable>
+          <ScrollView
+            contentContainerStyle={styles.sheetContent}
+            showsVerticalScrollIndicator={false}>
+            <Text style={styles.title}>Settings</Text>
+            <Text style={styles.profileLabel}>Player</Text>
+            <Text style={styles.nickname}>{nickname}</Text>
+
+            <Text style={styles.sectionLabel}>Audio and feedback</Text>
+            <AudioOptionRow
+              label="Sound effects"
+              value={settings.soundEffectsEnabled}
+              disabled={isLoading || isLoggingOut}
+              onValueChange={setSoundEffectsEnabled}
+            />
+            <AudioOptionRow
+              label="Background music"
+              value={settings.backgroundMusicEnabled}
+              disabled={isLoading || isLoggingOut}
+              onValueChange={setBackgroundMusicEnabled}
+            />
+            <AudioOptionRow
+              label="Vibration"
+              value={settings.vibrationEnabled}
+              disabled={isLoading || isLoggingOut}
+              onValueChange={setVibrationEnabled}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isLoggingOut }}
+              disabled={isLoggingOut}
+              onPress={requestLogout}
+              style={({ pressed }) => [
+                styles.logoutButton,
+                pressed ? styles.logoutButtonPressed : null,
+                isLoggingOut ? styles.disabledButton : null,
+              ]}>
+              <Text style={styles.logoutText}>
+                {isLoggingOut ? 'Logging out…' : 'Log out'}
+              </Text>
+            </Pressable>
+          </ScrollView>
         </SafeAreaView>
       </View>
     </Modal>
@@ -111,21 +171,24 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.overlay,
   },
   sheet: {
-    minHeight: 280,
+    maxHeight: '85%',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     backgroundColor: COLORS.darkBlue,
     paddingHorizontal: 26,
     paddingTop: 12,
-    paddingBottom: 22,
+    paddingBottom: 8,
   },
   handle: {
     alignSelf: 'center',
     width: 44,
     height: 5,
-    marginBottom: 22,
+    marginBottom: 18,
     borderRadius: 4,
     backgroundColor: COLORS.sheetHandle,
+  },
+  sheetContent: {
+    paddingBottom: 18,
   },
   title: {
     color: COLORS.white,
@@ -133,7 +196,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   profileLabel: {
-    marginTop: 24,
+    marginTop: 20,
     color: COLORS.sheetMuted,
     fontFamily: FONTS.regular,
     fontSize: 14,
@@ -144,9 +207,30 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     fontSize: 21,
   },
+  sectionLabel: {
+    marginTop: 22,
+    marginBottom: 4,
+    color: COLORS.sheetMuted,
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+  },
+  optionRow: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.22)',
+  },
+  optionLabel: {
+    flex: 1,
+    color: COLORS.white,
+    fontFamily: FONTS.regular,
+    fontSize: 16,
+  },
   logoutButton: {
     minHeight: 54,
-    marginTop: 28,
+    marginTop: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
