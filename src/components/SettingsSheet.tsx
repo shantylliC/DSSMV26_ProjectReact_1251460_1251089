@@ -1,10 +1,11 @@
 /**
- * SettingsSheet.tsx — painel com perfil, opções de áudio e logout.
+ * SettingsSheet.tsx — painel com perfil, recordes, opções de áudio e logout.
  *
- * HomeScreen fornece o nickname e a ação onLogout; AudioSettingsProvider fornece
- * opções persistentes de efeitos, música e vibração. O perfil é local, sem senha.
+ * HomeScreen fornece a identidade do jogador e as ações de fechar/logout.
+ * O repositório do leaderboard lê os recordes no Supabase pelo UUID, e
+ * AudioSettingsProvider guarda as preferências de som, música e vibração.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -18,11 +19,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAudioSettings } from '../application/AudioSettingsContext';
+import { leaderboardRepository } from '../data/network/SupabaseLeaderboardRepository';
+import type { PlayerStats } from '../domain/LeaderboardRepository';
 import { COLORS, FONTS } from '../theme/theme';
 
 interface SettingsSheetProps {
   readonly visible: boolean;
   readonly nickname: string;
+  readonly playerId: string;
   readonly onClose: () => void;
   readonly onLogout: () => Promise<void>;
 }
@@ -57,14 +61,35 @@ function AudioOptionRow({
   );
 }
 
-/** Apresenta perfil, controlos persistentes de áudio e pedido de logout. */
+/** Apresenta um recorde do perfil com rótulo e valor alinhados. */
+function PlayerRecordRow({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string;
+}) {
+  return (
+    <View style={styles.recordRow}>
+      <Text style={styles.recordLabel}>{label}</Text>
+      <Text style={styles.recordValue}>{value}</Text>
+    </View>
+  );
+}
+
+/** Apresenta perfil, recordes, controlos persistentes de áudio e logout. */
 export function SettingsSheet({
   visible,
   nickname,
+  playerId,
   onClose,
   onLogout,
 }: SettingsSheetProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const [statsLoadFailed, setStatsLoadFailed] = useState(false);
+  const [statsRetryNumber, setStatsRetryNumber] = useState(0);
   const {
     settings,
     isLoading,
@@ -72,6 +97,41 @@ export function SettingsSheet({
     setBackgroundMusicEnabled,
     setVibrationEnabled,
   } = useAudioSettings();
+
+  /** Lê os recordes atuais apenas quando o painel está aberto. */
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    let requestIsCurrent = true;
+    setIsLoadingStats(true);
+    setStatsLoadFailed(false);
+
+    void leaderboardRepository
+      .getPlayerStats(playerId)
+      .then(stats => {
+        if (requestIsCurrent) {
+          // Um jogador sem partidas concluídas ainda tem recordes iguais a zero.
+          setPlayerStats(stats ?? { bestScore: 0, bestStreak: 0 });
+        }
+      })
+      .catch(() => {
+        if (requestIsCurrent) {
+          setStatsLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (requestIsCurrent) {
+          setIsLoadingStats(false);
+        }
+      });
+
+    // Evita atualizar o painel se for fechado antes da resposta da rede.
+    return () => {
+      requestIsCurrent = false;
+    };
+  }, [playerId, statsRetryNumber, visible]);
 
   /** Confirma a intenção e pede à sessão para remover o perfil guardado. */
   const requestLogout = () => {
@@ -98,6 +158,19 @@ export function SettingsSheet({
     );
   };
 
+  const bestScoreText =
+    playerStats !== null
+      ? String(playerStats.bestScore)
+      : isLoadingStats
+        ? 'Loading…'
+        : '—';
+  const bestStreakText =
+    playerStats !== null
+      ? String(playerStats.bestStreak)
+      : isLoadingStats
+        ? 'Loading…'
+        : '—';
+
   return (
     <Modal
       visible={visible}
@@ -119,6 +192,24 @@ export function SettingsSheet({
             <Text style={styles.title}>Settings</Text>
             <Text style={styles.profileLabel}>Player</Text>
             <Text style={styles.nickname}>{nickname}</Text>
+
+            <View accessibilityLiveRegion="polite" style={styles.playerRecords}>
+              <PlayerRecordRow label="Best score:" value={bestScoreText} />
+              <PlayerRecordRow label="Best streak:" value={bestStreakText} />
+            </View>
+            {statsLoadFailed ? (
+              <View style={styles.statsErrorRow}>
+                <Text style={styles.statsErrorText}>
+                  Could not load player records.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setStatsRetryNumber(value => value + 1)}
+                  style={styles.statsRetryButton}>
+                  <Text style={styles.statsRetryText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             <Text style={styles.sectionLabel}>Audio and feedback</Text>
             <AudioOptionRow
@@ -162,10 +253,7 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: COLORS.overlay,
@@ -187,9 +275,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: COLORS.sheetHandle,
   },
-  sheetContent: {
-    paddingBottom: 18,
-  },
+  sheetContent: { paddingBottom: 18 },
   title: {
     color: COLORS.white,
     fontFamily: FONTS.bold,
@@ -206,6 +292,41 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontFamily: FONTS.bold,
     fontSize: 21,
+  },
+  playerRecords: { marginTop: 8 },
+  recordRow: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  recordLabel: {
+    color: COLORS.sheetMuted,
+    fontFamily: FONTS.regular,
+    fontSize: 15,
+  },
+  recordValue: {
+    color: COLORS.white,
+    fontFamily: FONTS.bold,
+    fontSize: 16,
+  },
+  statsErrorRow: { marginTop: 6 },
+  statsErrorText: {
+    color: '#FFD4D4',
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+  },
+  statsRetryButton: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: 6,
+  },
+  statsRetryText: {
+    color: COLORS.white,
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+    textDecorationLine: 'underline',
   },
   sectionLabel: {
     marginTop: 22,
@@ -237,12 +358,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.white,
     borderRadius: 14,
   },
-  logoutButtonPressed: {
-    backgroundColor: COLORS.buttonPressed,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
+  logoutButtonPressed: { backgroundColor: COLORS.buttonPressed },
+  disabledButton: { opacity: 0.6 },
   logoutText: {
     color: COLORS.white,
     fontFamily: FONTS.bold,

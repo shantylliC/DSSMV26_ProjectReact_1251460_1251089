@@ -1,17 +1,17 @@
 /**
- * HomeScreen.tsx â€” ecrÃ£ principal apresentado depois do login local.
+ * HomeScreen.tsx — ecrã principal apresentado depois do login local.
  *
- * RootNavigator passa o jogador e as aÃ§Ãµes para este ecrÃ£. O botÃ£o Let's Play!
- * abre DiceRollScreen; o botÃ£o das definiÃ§Ãµes abre SettingsSheet, que continua
- * responsÃ¡vel pelo perfil e pelo logout.
+ * RootNavigator passa o jogador e as ações para este ecrã. Let's Play! abre
+ * a partida, Leaderboard abre o ranking global e as definições continuam
+ * responsáveis pelo perfil e pelo logout.
  */
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DiceManiaLogo } from '../components/DiceManiaLogo';
-import { SettingsSheet } from '../components/SettingsSheet';
 import { RulesSheet } from '../components/RulesSheet';
+import { SettingsSheet } from '../components/SettingsSheet';
 import type { Player } from '../domain/Player';
 import { COLORS, FONTS } from '../theme/theme';
 
@@ -19,10 +19,16 @@ interface HomeScreenProps {
   readonly player: Player;
   readonly onLogout: () => Promise<void>;
   readonly onPlay: () => void;
+  readonly onLeaderboard: () => void;
 }
 
-/** Apresenta a Home do jogador e liga os botÃµes Ã s aÃ§Ãµes de navegaÃ§Ã£o. */
-export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
+/** Apresenta a Home e encaminha os toques para as ações de navegação. */
+export function HomeScreen({
+  player,
+  onLogout,
+  onPlay,
+  onLeaderboard,
+}: HomeScreenProps) {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [rulesVisible, setRulesVisible] = useState(false);
 
@@ -74,6 +80,17 @@ export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
           ]}>
           <Text style={styles.playButtonText}>Let's Play!</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Leaderboard"
+          accessibilityHint="Opens the all-time top 10 leaderboard."
+          onPress={onLeaderboard}
+          style={({ pressed }) => [
+            styles.leaderboardButton,
+            pressed ? styles.leaderboardButtonPressed : null,
+          ]}>
+          <Text style={styles.leaderboardButtonText}>Leaderboard</Text>
+        </Pressable>
       </View>
 
       <RulesSheet
@@ -83,6 +100,7 @@ export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
       <SettingsSheet
         visible={settingsVisible}
         nickname={player.nickname}
+        playerId={player.id}
         onClose={() => setSettingsVisible(false)}
         onLogout={onLogout}
       />
@@ -91,10 +109,7 @@ export function HomeScreen({ player, onLogout, onPlay }: HomeScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-  },
+  screen: { flex: 1, backgroundColor: COLORS.white },
   topBar: {
     minHeight: 62,
     flexDirection: 'row',
@@ -111,9 +126,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.darkBlue,
     borderRadius: 24,
   },
-  helpButtonPressed: {
-    backgroundColor: COLORS.iconPressed,
-  },
+  helpButtonPressed: { backgroundColor: COLORS.iconPressed },
   helpButtonText: {
     color: COLORS.darkBlue,
     fontFamily: FONTS.extraBold,
@@ -128,13 +141,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 24,
   },
-  settingsButtonPressed: {
-    backgroundColor: COLORS.iconPressed,
-  },
-  settingsIcon: {
-    width: 38,
-    height: 38,
-  },
+  settingsButtonPressed: { backgroundColor: COLORS.iconPressed },
+  settingsIcon: { width: 38, height: 38 },
   content: {
     flex: 1,
     alignItems: 'center',
@@ -142,11 +150,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingBottom: 34,
   },
-  logo: {
-    width: '100%',
-    maxWidth: 520,
-    height: 340,
-  },
+  logo: { width: '100%', maxWidth: 520, height: 340 },
   welcome: {
     marginTop: 2,
     color: COLORS.darkBlue,
@@ -172,5 +176,26 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontFamily: FONTS.extraBold,
     fontSize: 30,
+  },
+  leaderboardButton: {
+    width: '100%',
+    minHeight: 58,
+    marginTop: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.darkBlue,
+    borderRadius: 18,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 20,
+  },
+  leaderboardButtonPressed: {
+    backgroundColor: COLORS.iconPressed,
+    transform: [{ scale: 0.99 }],
+  },
+  leaderboardButtonText: {
+    color: COLORS.darkBlue,
+    fontFamily: FONTS.bold,
+    fontSize: 21,
   },
 });

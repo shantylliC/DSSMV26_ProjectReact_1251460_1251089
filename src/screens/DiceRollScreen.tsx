@@ -115,8 +115,19 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
+/** Resultado de domínio passado ao navegador quando a partida termina. */
+export interface FinishedGameSummary {
+  readonly score: number;
+  readonly bestStreak: number;
+}
+
+interface DiceRollScreenProps {
+  /** Avisa RootNavigator para abrir o leaderboard depois das 15 perguntas. */
+  readonly onGameFinished: (summary: FinishedGameSummary) => void;
+}
+
 /** Apresenta a partida e coordena as camadas visuais, físicas e de rede. */
-export function DiceRollScreen() {
+export function DiceRollScreen({ onGameFinished }: DiceRollScreenProps) {
   const { width, height } = useWindowDimensions();
   const navigation = useNavigation();
   const { settings: audioSettings } = useAudioSettings();
@@ -151,6 +162,7 @@ export function DiceRollScreen() {
   const questionRemainingMsRef = useRef(QUESTION_DURATION_MS);
   const answerFeedbackRemainingMsRef = useRef(ANSWER_FEEDBACK_DURATION_MS);
   const answerLockedRef = useRef(false);
+  const completionReportedRef = useRef(false);
   const lastCountdownFeedbackSecondRef = useRef<number | null>(null);
   const questionAnimationRef = useRef<LottieView>(null);
   const answerAnimationRef = useRef<LottieView>(null);
@@ -199,6 +211,14 @@ export function DiceRollScreen() {
 
     if (state === 'FINISHED') {
       setPhase('finished');
+      // A revelação final durou três segundos; envia o resultado só uma vez.
+      if (!completionReportedRef.current) {
+        completionReportedRef.current = true;
+        onGameFinished({
+          score: gameSession.getTotalScore(),
+          bestStreak: gameSession.getBestStreak(),
+        });
+      }
       return;
     }
 
@@ -214,7 +234,7 @@ export function DiceRollScreen() {
       summaryRemainingMsRef.current = SUMMARY_DURATION_MS;
       setPhase('summary');
     }
-  }, [gameSession, setPhase]);
+  }, [gameSession, onGameFinished, setPhase]);
 
   /** Penaliza uma pergunta sem resposta e revela a opção correta. */
   const handleQuestionTimeout = useCallback(() => {
@@ -294,6 +314,7 @@ export function DiceRollScreen() {
 
   /** Descarta o progresso temporário quando o jogador sai da partida. */
   const resetForNextVisit = useCallback(() => {
+    completionReportedRef.current = false;
     attemptIdRef.current += 1;
     requestControllerRef.current?.abort();
     requestControllerRef.current = null;

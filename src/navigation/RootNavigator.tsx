@@ -1,12 +1,12 @@
 /**
- * RootNavigator.tsx â€” escolhe as rotas permitidas pela sessÃ£o do jogador.
+ * RootNavigator.tsx — escolhe as rotas permitidas pela sessão do jogador.
  *
  * App.tsx monta este navegador dentro de PlayerSessionProvider. Sem jogador,
- * sÃ³ existe Login; com jogador, existem Home e Game. Ao terminar sessÃ£o a
- * chave da pilha muda, removendo Home e Game e impedindo regressar Ã  partida.
+ * só existe Login; com jogador, existem Home, Game e Leaderboard.
  *
- * FunÃ§Ãµes: LoginRoute liga o login Ã  sessÃ£o; HomeRoute liga Home a jogo e
- * logout; GameRoute apresenta o lanÃ§amento e devolve Ã  Home.
+ * LoginRoute liga o login ao perfil local; HomeRoute liga os botões de Home;
+ * GameRoute recebe o resultado das 15 perguntas; LeaderboardRoute mostra o
+ * ranking e, quando há resultado, envia-o antes de consultar o Top 10.
  */
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,18 +17,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePlayerSession } from '../application/PlayerSessionContext';
 import { DiceRollScreen } from '../screens/DiceRollScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { LeaderboardScreen } from '../screens/LeaderboardScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import type { GameResult } from '../domain/LeaderboardRepository';
 import { COLORS, FONTS } from '../theme/theme';
 
 export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Game: undefined;
+  Leaderboard: { gameResult?: GameResult } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 type HomeRouteProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
+type GameRouteProps = NativeStackScreenProps<RootStackParamList, 'Game'>;
+type LeaderboardRouteProps = NativeStackScreenProps<
+  RootStackParamList,
+  'Leaderboard'
+>;
 
 /** Liga o formulário de login à ação que cria e guarda o jogador. */
 function LoginRoute() {
@@ -36,26 +44,50 @@ function LoginRoute() {
   return <LoginScreen onLogin={login} />;
 }
 
-/** Liga Home ao perfil, às definições, ao início do jogo e ao logout. */
+/** Liga Home ao perfil, às definições, ao jogo, ao ranking e ao logout. */
 function HomeRoute({ navigation }: HomeRouteProps) {
   const { player, logout } = usePlayerSession();
-
-  if (player === null) {
-    return null;
-  }
+  if (player === null) return null;
 
   return (
     <HomeScreen
       player={player}
       onLogout={logout}
       onPlay={() => navigation.navigate('Game')}
+      onLeaderboard={() => navigation.navigate('Leaderboard')}
     />
   );
 }
 
-/** A pilha nativa trata do regresso pelo sistema no Android e pelo gesto no iOS. */
-function GameRoute() {
-  return <DiceRollScreen />;
+/** Liga o fim da pergunta 15 ao ranking e inclui a identidade do jogador. */
+function GameRoute({ navigation }: GameRouteProps) {
+  const { player } = usePlayerSession();
+  if (player === null) return null;
+
+  return (
+    <DiceRollScreen
+      onGameFinished={({ score, bestStreak }) =>
+        navigation.replace('Leaderboard', {
+          gameResult: {
+            playerId: player.id,
+            nickname: player.nickname,
+            score,
+            bestStreak,
+          },
+        })
+      }
+    />
+  );
+}
+
+/** Apresenta o ranking e regressa à Home, primeira rota autenticada. */
+function LeaderboardRoute({ navigation, route }: LeaderboardRouteProps) {
+  return (
+    <LeaderboardScreen
+      result={route.params?.gameResult ?? null}
+      onBackToHome={() => navigation.popToTop()}
+    />
+  );
 }
 
 /** Aguarda a leitura inicial do perfil antes de escolher Login ou Home. */
@@ -103,6 +135,11 @@ export function RootNavigator() {
             <Stack.Screen
               name="Game"
               component={GameRoute}
+              options={{ gestureEnabled: true, animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="Leaderboard"
+              component={LeaderboardRoute}
               options={{ gestureEnabled: true, animation: 'slide_from_right' }}
             />
           </>

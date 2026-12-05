@@ -1,8 +1,8 @@
 /**
  * RulesSheet.tsx — explica ao jogador como lançar os dados e responder.
  *
- * HomeScreen abre e fecha este painel pelo botão de ajuda. O conteúdo explica
- * as categorias, os formatos, os blocos de perguntas e o efeito do streak.
+ * HomeScreen abre e fecha este painel pelo botão de ajuda. Explica os dados,
+ * os temas, os formatos, o tempo, a pontuação, o streak e o leaderboard.
  */
 
 /* Dependências React Native usadas para o painel modal e o seu conteúdo rolável. */
@@ -62,35 +62,54 @@ export function RulesSheet({ visible, onClose }: RulesSheetProps) {
             contentContainerStyle={styles.rulesContent}
             showsVerticalScrollIndicator={false}>
             <Text style={styles.intro}>
-              Roll the dice, answer questions and build your streak!
+              Roll the dice to choose a topic and question style, then answer
+              quickly to build your score and streak.
             </Text>
 
             <Text style={styles.sectionTitle}>1. Start a game</Text>
             <Text style={styles.ruleText}>
-              Tap Let's Play! and shake your phone to roll both dice.
+              Tap Let's Play! and shake your phone. If motion detection is
+              unavailable, tap the on-screen roll button.
             </Text>
 
             <Text style={styles.sectionTitle}>2. Read the dice</Text>
             <Text style={styles.ruleText}>
-              The Question die chooses the topic: 1 Art, 2 Science & Nature,
-              3 History, 4 Film, 5 Video Games and 6 Music.
+              The Question die picks the topic: 1 Art, 2 Science & Nature,
+              3 History, 4 Film, 5 Video Games, or 6 Music.
             </Text>
             <Text style={styles.ruleText}>
-              The Answer die chooses the format: 1-3 True or False; 4-6
-              Multiple Choice.
-            </Text>
-
-            <Text style={styles.sectionTitle}>3. Answer questions</Text>
-            <Text style={styles.ruleText}>
-              Each roll prepares a block of three questions. Correct answers
-              give points and increase your streak. An incorrect answer or a
-              timeout resets your streak.
+              The Answer die picks the format: 1-3 True or False; 4-6 Multiple
+              Choice.
             </Text>
 
-            <Text style={styles.sectionTitle}>4. Finish the game</Text>
+            <Text style={styles.sectionTitle}>3. Answer and score</Text>
             <Text style={styles.ruleText}>
-              Complete five blocks of three questions (15 questions total).
-              Roll again after each block.
+              Each roll loads three questions for the selected topic and format.
+              You have 15 seconds to answer each one. The correct answer is
+              shown in green and incorrect options in red.
+            </Text>
+            <Text style={styles.ruleText}>
+              A correct answer earns 10 base points, 15 points per second left, and
+              25 points for each answer in your streak. Wrong answers and
+              timeouts earn no points and reset your current streak.
+            </Text>
+
+            <Text style={styles.sectionTitle}>4. Complete the game</Text>
+            <Text style={styles.ruleText}>
+              A game has five blocks of three questions (15 total). After each
+              block, shake again to continue unless you have answered all 15.
+              The summary lasts 7 seconds and answer feedback lasts 3 seconds.
+            </Text>
+
+            <Text style={styles.sectionTitle}>5. Check the leaderboard</Text>
+            <Text style={styles.ruleText}>
+              After question 15, your final score and best streak are submitted.
+              The all-time leaderboard shows the top 10 players. You appear there if
+              your result reaches the top 10.
+            </Text>
+            <Text style={styles.ruleText}>
+              Sound effects, background music, and vibration can be changed in
+              Settings.
             </Text>
           </ScrollView>
         </SafeAreaView>
