@@ -20,6 +20,7 @@ import LottieView from 'lottie-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QuestionPanel } from '../components/QuestionPanel';
+import { StreakFlame } from '../components/StreakFlame';
 import { DiceRollAudio } from '../data/audio/DiceRollAudio';
 import { GameFeedbackEffects } from '../data/audio/GameFeedbackEffects';
 import { useAudioSettings } from '../application/AudioSettingsContext';
@@ -123,15 +124,21 @@ export interface FinishedGameSummary {
 
 interface DiceRollScreenProps {
   /** Avisa RootNavigator para abrir o leaderboard depois das 15 perguntas. */
+  /** Define se esta partida usa os valores e o limite do modo Deus. */
+  readonly godModeEnabled: boolean;
+  /** Avisa RootNavigator quando a partida chega ao limite configurado de perguntas. */
   readonly onGameFinished: (summary: FinishedGameSummary) => void;
 }
 
 /** Apresenta a partida e coordena as camadas visuais, físicas e de rede. */
-export function DiceRollScreen({ onGameFinished }: DiceRollScreenProps) {
+export function DiceRollScreen({
+  godModeEnabled,
+  onGameFinished,
+}: DiceRollScreenProps) {
   const { width, height } = useWindowDimensions();
   const navigation = useNavigation();
   const { settings: audioSettings } = useAudioSettings();
-  const [gameSession] = useState(() => new GameSession());
+  const [gameSession] = useState(() => new GameSession(godModeEnabled));
   const [, setSessionRevision] = useState(0);
   const [phase, setPhaseState] = useState<ScreenPhase>('waiting');
   const phaseRef = useRef<ScreenPhase>('waiting');
@@ -842,9 +849,12 @@ export function DiceRollScreen({ onGameFinished }: DiceRollScreenProps) {
             <Text style={styles.scoreText}>
               Score: {gameSession.getTotalScore()}
             </Text>
-            <Text style={styles.streakText}>
-              Streak: {gameSession.getCurrentStreak()}
-            </Text>
+            <View style={styles.streakGroup}>
+              <StreakFlame streak={gameSession.getCurrentStreak()} />
+              <Text style={styles.streakText}>
+                Streak: {gameSession.getCurrentStreak()}
+              </Text>
+            </View>
           </View>
         </View>
       ) : phase === 'question' || phase === 'answerFeedback' ? (
@@ -1122,6 +1132,11 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 7,
     backgroundColor: COLORS.white,
+  },
+  streakGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 8,
   },
   scoreStreakRow: {
     minHeight: 44,

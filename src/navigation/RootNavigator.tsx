@@ -1,12 +1,9 @@
 /**
  * RootNavigator.tsx — escolhe as rotas permitidas pela sessão do jogador.
  *
- * App.tsx monta este navegador dentro de PlayerSessionProvider. Sem jogador,
- * só existe Login; com jogador, existem Home, Game e Leaderboard.
- *
- * LoginRoute liga o login ao perfil local; HomeRoute liga os botões de Home;
- * GameRoute recebe o resultado das 15 perguntas; LeaderboardRoute mostra o
- * ranking e, quando há resultado, envia-o antes de consultar o Top 10.
+ * App.tsx monta este navegador dentro dos Providers. Sem jogador, só existe
+ * Login; com jogador, existem Home, Game e Leaderboard. As rotas ligam ações
+ * visuais às operações de sessão, jogo e ranking.
  */
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -14,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDebugMode } from '../application/DebugModeContext';
 import { usePlayerSession } from '../application/PlayerSessionContext';
 import { DiceRollScreen } from '../screens/DiceRollScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -26,7 +24,9 @@ export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Game: undefined;
-  Leaderboard: { gameResult?: GameResult } | undefined;
+  Leaderboard:
+    | { gameResult?: GameResult; isGodModeResult?: boolean }
+    | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -47,6 +47,7 @@ function LoginRoute() {
 /** Liga Home ao perfil, às definições, ao jogo, ao ranking e ao logout. */
 function HomeRoute({ navigation }: HomeRouteProps) {
   const { player, logout } = usePlayerSession();
+  const { toggleGodMode } = useDebugMode();
   if (player === null) return null;
 
   return (
@@ -55,17 +56,20 @@ function HomeRoute({ navigation }: HomeRouteProps) {
       onLogout={logout}
       onPlay={() => navigation.navigate('Game')}
       onLeaderboard={() => navigation.navigate('Leaderboard')}
+      onToggleDebugMode={toggleGodMode}
     />
   );
 }
 
-/** Liga o fim da pergunta 15 ao ranking e inclui a identidade do jogador. */
+/** Liga a partida ao jogador e encaminha o resultado final para o ranking. */
 function GameRoute({ navigation }: GameRouteProps) {
   const { player } = usePlayerSession();
+  const { isGodModeEnabled } = useDebugMode();
   if (player === null) return null;
 
   return (
     <DiceRollScreen
+      godModeEnabled={isGodModeEnabled}
       onGameFinished={({ score, bestStreak }) =>
         navigation.replace('Leaderboard', {
           gameResult: {
@@ -74,28 +78,35 @@ function GameRoute({ navigation }: GameRouteProps) {
             score,
             bestStreak,
           },
+          isGodModeResult: isGodModeEnabled,
         })
       }
     />
   );
 }
 
-/** Apresenta o ranking e regressa à Home, primeira rota autenticada. */
+/** Apresenta o Top 10 e, após uma partida, o resultado do jogador. */
 function LeaderboardRoute({ navigation, route }: LeaderboardRouteProps) {
   return (
     <LeaderboardScreen
       result={route.params?.gameResult ?? null}
+      isGodModeResult={route.params?.isGodModeResult ?? false}
       onBackToHome={() => navigation.popToTop()}
     />
   );
 }
 
-/** Aguarda a leitura inicial do perfil antes de escolher Login ou Home. */
+/** Aguarda o perfil e a preferência do modo antes de montar as rotas. */
 export function RootNavigator() {
-  const { player, isInitializing, initializationFailed, retryInitialization } =
-    usePlayerSession();
+  const {
+    player,
+    isInitializing,
+    initializationFailed,
+    retryInitialization,
+  } = usePlayerSession();
+  const { isInitializing: isDebugModeInitializing } = useDebugMode();
 
-  if (isInitializing) {
+  if (isInitializing || isDebugModeInitializing) {
     return (
       <SafeAreaView style={styles.centeredScreen}>
         <ActivityIndicator size="large" color={COLORS.darkBlue} />
@@ -110,7 +121,7 @@ export function RootNavigator() {
         <Text style={styles.errorText}>Could not read your profile.</Text>
         <Pressable
           accessibilityRole="button"
-          onPress={retryInitialization}
+          onPress={() => { void retryInitialization(); }}
           style={styles.retryButton}>
           <Text style={styles.retryButtonText}>Try again</Text>
         </Pressable>

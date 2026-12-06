@@ -10,6 +10,10 @@ import { ScoreCalculator } from './ScoreCalculator';
 
 export const QUESTIONS_PER_BLOCK = 3;
 export const TOTAL_QUESTION_COUNT = 15;
+
+// Valores de teste iguais aos usados pelo modo Deus da aplicação Android.
+const GOD_MODE_SCORE = 999999;
+const GOD_MODE_STREAK = 15;
 export const TOTAL_BLOCK_COUNT = TOTAL_QUESTION_COUNT / QUESTIONS_PER_BLOCK;
 
 export type GameState =
@@ -27,6 +31,19 @@ export class GameSession {
   private totalScore = 0;
   private currentStreak = 0;
   private bestStreak = 0;
+  private readonly godModeEnabled: boolean;
+  private readonly totalQuestionCount: number;
+
+  /** Prepara uma partida normal de 15 perguntas ou um bloco de teste de três. */
+  constructor(godModeEnabled = false) {
+    this.godModeEnabled = godModeEnabled;
+    this.totalQuestionCount = godModeEnabled
+      ? QUESTIONS_PER_BLOCK
+      : TOTAL_QUESTION_COUNT;
+    if (godModeEnabled) {
+      this.applyGodModeStats();
+    }
+  }
 
   /** Autoriza um lançamento apenas quando o jogo está à espera dos dados. */
   beginBlockLoading(): boolean {
@@ -73,7 +90,10 @@ export class GameSession {
 
     const isCorrect =
       selectedAnswer === question.correctAnswer && timeRemainingSeconds > 0;
-    if (isCorrect) {
+    if (this.godModeEnabled) {
+      // As respostas continuam a ser avaliadas, mas os valores de teste mantêm-se máximos.
+      this.applyGodModeStats();
+    } else if (isCorrect) {
       this.currentStreak += 1;
       this.bestStreak = Math.max(this.bestStreak, this.currentStreak);
       this.totalScore += ScoreCalculator.calculate(
@@ -95,7 +115,11 @@ export class GameSession {
       this.getCurrentQuestion() === null
     ) return false;
 
-    this.currentStreak = 0;
+    if (this.godModeEnabled) {
+      this.applyGodModeStats();
+    } else {
+      this.currentStreak = 0;
+    }
     this.advanceQuestion();
     return true;
   }
@@ -104,7 +128,7 @@ export class GameSession {
   getCurrentQuestion(): Question | null {
     if (
       this.state === 'FINISHED' ||
-      this.currentQuestionIndex >= TOTAL_QUESTION_COUNT
+      this.currentQuestionIndex >= this.totalQuestionCount
     ) return null;
 
     return this.currentBlock[this.currentQuestionIndex % QUESTIONS_PER_BLOCK] ??
@@ -117,10 +141,10 @@ export class GameSession {
   getCurrentQuestionIndex(): number { return this.currentQuestionIndex; }
   /** Devolve o número de pergunta apresentado ao jogador, começando em um. */
   getQuestionNumber(): number {
-    return Math.min(this.currentQuestionIndex + 1, TOTAL_QUESTION_COUNT);
+    return Math.min(this.currentQuestionIndex + 1, this.totalQuestionCount);
   }
-  /** Devolve a quantidade fixa de perguntas de uma partida normal. */
-  getTotalQuestionCount(): number { return TOTAL_QUESTION_COUNT; }
+  /** Devolve o limite de perguntas configurado para esta partida. */
+  getTotalQuestionCount(): number { return this.totalQuestionCount; }
   /** Devolve a pontuação acumulada durante esta partida. */
   getTotalScore(): number { return this.totalScore; }
   /** Devolve a série atual de respostas corretas consecutivas. */
@@ -136,12 +160,15 @@ export class GameSession {
     this.totalScore = 0;
     this.currentStreak = 0;
     this.bestStreak = 0;
+    if (this.godModeEnabled) {
+      this.applyGodModeStats();
+    }
   }
 
   /** Avança e decide se continua, pede novo lançamento ou termina. */
   private advanceQuestion(): void {
     this.currentQuestionIndex += 1;
-    if (this.currentQuestionIndex >= TOTAL_QUESTION_COUNT) {
+    if (this.currentQuestionIndex >= this.totalQuestionCount) {
       this.state = 'FINISHED';
     } else if (this.currentQuestionIndex % QUESTIONS_PER_BLOCK === 0) {
       this.state = 'WAITING_FOR_ROLL';
@@ -149,5 +176,11 @@ export class GameSession {
       this.state = 'IN_BREAK';
     }
   }
-}
 
+  /** Reaplica os valores máximos depois de cada resposta do modo Deus. */
+  private applyGodModeStats(): void {
+    this.totalScore = GOD_MODE_SCORE;
+    this.currentStreak = GOD_MODE_STREAK;
+    this.bestStreak = GOD_MODE_STREAK;
+  }
+}

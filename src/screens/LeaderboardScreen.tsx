@@ -26,6 +26,8 @@ import { COLORS, FONTS } from '../theme/theme';
 interface LeaderboardScreenProps {
   /** Resultado opcional; null significa que abriu o ranking pela Home. */
   readonly result: GameResult | null;
+  /** Evita enviar ao ranking o resultado artificial de uma partida de teste. */
+  readonly isGodModeResult: boolean;
   /** Volta à Home, que é a primeira rota da sessão autenticada local. */
   readonly onBackToHome: () => void;
 }
@@ -88,6 +90,7 @@ function LeaderboardRow({
 /** Carrega e mostra os jogadores sem bloquear o ecrã durante a rede. */
 export function LeaderboardScreen({
   result,
+  isGodModeResult,
   onBackToHome,
 }: LeaderboardScreenProps) {
   const [players, setPlayers] = useState<readonly LeaderboardPlayer[]>([]);
@@ -100,7 +103,7 @@ export function LeaderboardScreen({
     setIsLoading(true);
     setHasError(false);
     try {
-      if (result !== null && !submissionSucceeded.current) {
+      if (result !== null && !isGodModeResult && !submissionSucceeded.current) {
         await leaderboardRepository.submitResult(result);
         submissionSucceeded.current = true;
       }
@@ -112,7 +115,7 @@ export function LeaderboardScreen({
     } finally {
       setIsLoading(false);
     }
-  }, [result]);
+  }, [isGodModeResult, result]);
 
   /** Faz o primeiro carregamento quando o ecrã abre. */
   useEffect(() => {

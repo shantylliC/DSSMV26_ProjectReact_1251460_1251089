@@ -5,8 +5,8 @@
  * a partida, Leaderboard abre o ranking global e as definições continuam
  * responsáveis pelo perfil e pelo logout.
  */
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DiceManiaLogo } from '../components/DiceManiaLogo';
@@ -15,11 +15,18 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import type { Player } from '../domain/Player';
 import { COLORS, FONTS } from '../theme/theme';
 
+const DEBUG_MODE_REQUIRED_TAPS = 5;
+const MAX_DEBUG_TAP_INTERVAL_MS = 900;
+const DEBUG_MODE_ENABLED_MESSAGE = 'You are now the God Dice!';
+const DEBUG_MODE_DISABLED_MESSAGE = 'You are a Normal Dice!';
+
 interface HomeScreenProps {
   readonly player: Player;
   readonly onLogout: () => Promise<void>;
   readonly onPlay: () => void;
   readonly onLeaderboard: () => void;
+  /** Alterna e persiste o modo Deus; devolve o novo estado. */
+  readonly onToggleDebugMode: () => Promise<boolean>;
 }
 
 /** Apresenta a Home e encaminha os toques para as ações de navegação. */
@@ -28,10 +35,46 @@ export function HomeScreen({
   onLogout,
   onPlay,
   onLeaderboard,
+  onToggleDebugMode,
 }: HomeScreenProps) {
-  const [settingsVisible, setSettingsVisible] = useState(false);
   const [rulesVisible, setRulesVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const logoTapCountRef = useRef(0);
+  const lastLogoTapAtRef = useRef<number | null>(null);
 
+  /** Conta cinco toques seguidos e mostra a mensagem igual à versão Android. */
+  const handleLogoTap = () => {
+    const now = Date.now();
+    const previousTapAt = lastLogoTapAtRef.current;
+
+    if (
+      previousTapAt === null ||
+      now - previousTapAt > MAX_DEBUG_TAP_INTERVAL_MS
+    ) {
+      logoTapCountRef.current = 1;
+    } else {
+      logoTapCountRef.current += 1;
+    }
+    lastLogoTapAtRef.current = now;
+
+    if (logoTapCountRef.current < DEBUG_MODE_REQUIRED_TAPS) return;
+
+    // Reinicia o contador para exigir outra sequência de cinco toques ao sair.
+    logoTapCountRef.current = 0;
+    lastLogoTapAtRef.current = null;
+
+    void onToggleDebugMode()
+      .then(enabled => {
+        Alert.alert(
+          enabled
+            ? DEBUG_MODE_ENABLED_MESSAGE
+            : DEBUG_MODE_DISABLED_MESSAGE,
+        );
+      })
+      .catch(() => {
+        Alert.alert('Could not update debug mode. Please try again.');
+      });
+  };
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
@@ -67,7 +110,14 @@ export function HomeScreen({
       </View>
 
       <View style={styles.content}>
-        <DiceManiaLogo style={styles.logo} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dice Mania logo"
+          accessibilityHint="Tap the logo five times quickly to toggle debug mode."
+          onPress={handleLogoTap}
+          style={styles.logo}>
+          <DiceManiaLogo style={styles.logoImage} accessible={false} />
+        </Pressable>
         <Text style={styles.welcome}>Welcome, {player.nickname}!</Text>
         <Pressable
           accessibilityRole="button"
@@ -151,6 +201,7 @@ const styles = StyleSheet.create({
     paddingBottom: 34,
   },
   logo: { width: '100%', maxWidth: 520, height: 340 },
+  logoImage: { width: '100%', height: '100%' },
   welcome: {
     marginTop: 2,
     color: COLORS.darkBlue,
