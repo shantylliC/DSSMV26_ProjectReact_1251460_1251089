@@ -409,6 +409,11 @@ export function DiceRollScreen({
       }
 
       currentRoll.completedAnimations.add(animationName);
+      // O som pertence ao movimento visual dos dados, não à espera da rede.
+      // Assim que as duas animações terminam, pára mesmo que as perguntas ainda carreguem.
+      if (currentRoll.completedAnimations.size === 2) {
+        audioRef.current?.stop();
+      }
       showSummaryWhenReady(currentRoll.attemptId);
     },
     [showSummaryWhenReady],
