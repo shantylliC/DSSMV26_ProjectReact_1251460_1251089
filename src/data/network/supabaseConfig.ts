@@ -2,7 +2,7 @@
  * supabaseConfig.ts — configura o acesso público da app ao projeto Supabase.
  *
  * A chave anon é pública e pode estar numa app móvel; as políticas RLS da
- * tabela players é que limitam o que essa chave pode ler e escrever.
+ * tabela players é que limitam o que essa chave pode ler e etyrgu5 screver.
  * Nunca colocar aqui a chave service_role ou uma palavra-passe de administração.
  */
 export const SUPABASE_URL = 'https://cgxabecnerfihjygossw.supabase.co';
