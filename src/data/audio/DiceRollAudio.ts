@@ -27,8 +27,9 @@ export class DiceRollAudio {
       return;
     }
 
-    const sound = new Sound(soundAsset.uri, error => {
+    const sound = new Sound(soundAsset.uri, '', error => {
       if (error) {
+        console.warn('[Audio] Failed to load dice roll sound.', error);
         return;
       }
 

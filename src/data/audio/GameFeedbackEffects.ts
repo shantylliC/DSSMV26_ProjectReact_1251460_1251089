@@ -113,8 +113,11 @@ export class GameFeedbackEffects {
       return null;
     }
 
-    const sound = new Sound(asset.uri, error => {
+    const sound = new Sound(asset.uri, '', error => {
       if (error || this.disposed) {
+        if (error) {
+          console.warn('[Audio] Failed to load a feedback sound.', error);
+        }
         sound.release();
         return;
       }

@@ -59,8 +59,15 @@ export class BackgroundMusicManager {
       return;
     }
 
-    const music = new Sound(asset.uri, error => {
+    const music = new Sound(asset.uri, '', error => {
       if (error || this.disposed || this.music !== music) {
+        if (error) {
+          console.warn('[Audio] Failed to load background music.', error);
+        }
+        if (this.music === music) {
+          this.music = null;
+          this.isLoaded = false;
+        }
         music.release();
         return;
       }
